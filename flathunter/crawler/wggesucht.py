@@ -147,6 +147,18 @@ def parse_expose_element_to_details(row: Tag, crawler: str) -> Optional[Dict]:
     return details
 
 
+FURNISHED_PLATFORMS = re.compile(
+    r'housinganywhere|wunderflats|spotahome|homelike|mr\.? ?lodge|habyt|medici living|uniplaces',
+    re.IGNORECASE)
+
+
+def is_furnished_platform(card: Tag) -> bool:
+    """Instant-booking ads from furnished temporary-rental platforms (HousingAnywhere etc.)"""
+    user_el = card.find("div", {"class": "user-name"})
+    user = user_el.get_text(" ", strip=True) if isinstance(user_el, Tag) else ""
+    return FURNISHED_PLATFORMS.search(user) is not None or "Sofortbuchung" in card.get_text(" ")
+
+
 def parse_card_to_details(card: Tag, crawler: str) -> Optional[Dict]:
     """Parse an expose from the newer card layout (<a class="wgg-list-card">)"""
     content = card.find("div", {"class": "card-content"})
@@ -158,20 +170,41 @@ def parse_card_to_details(card: Tag, crawler: str) -> Optional[Dict]:
     if not isinstance(href, str) or not isinstance(ad_id, str) or not ad_id.isdigit():
         logger.debug("No expose URL found - skipping")
         return None
+    if is_furnished_platform(card):
+        logger.debug("Furnished-apartment platform advert found - skipping")
+        return None
+    # icons are ligature text ("map", "location_on"), drop them before reading any text
+    for icon in content.select(".material-symbols-outlined"):
+        icon.decompose()
 
     def text_of(element) -> str:
         return " ".join(element.get_text(" ", strip=True).split()) if isinstance(element, Tag) else ""
 
-    title = text_of(content.find("span", {"class": "ad-title"}))
+    # selectors: current layout first, then the layout of Oct 2026
+    title = text_of(content.select_one(".card-offer-title-text, span.ad-title"))
     price = text_of(content.select_one(".price-row .card-main-text"))
-    size = text_of(content.find("span", {"class": "size-value"}))
-    middle = content.find("div", {"class": "middle-row"})
-    dates = re.findall(r'\d{2}\.\d{2}\.\d{4}', text_of(middle))
-    # subtitle looks like "2-Zimmer-Wohnung · Berlin Kreuzberg · Oranienstraße 5"
-    subtitle = [part.strip() for part in text_of(content.find("div", {"class": "ad-subtitle"})).split("·")]
-    rooms_match = re.search(r'(\d+)-Zimmer', subtitle[0]) if subtitle else None
-    address = ", ".join(reversed([part for part in subtitle[1:] if part]))
+    size = text_of(content.select_one(".card-offer-property-size, span.size-value"))
+    dates = re.findall(r'\d{2}\.\d{2}\.\d{4}',
+                       text_of(content.select_one(".card-offer-availability, div.middle-row")))
+    details_el = content.select_one(".card-offer-details-text > span")
+    if isinstance(details_el, Tag):
+        # children: "2-Zimmer-Wohnung", "Berlin", district (bare text), street
+        subtitle = [part for part in (" ".join(child.get_text(" ", strip=True).split())
+                                      if isinstance(child, Tag) else " ".join(str(child).split())
+                                      for child in details_el.children) if part]
+        rooms_text = subtitle[0] if subtitle else ""
+        address = ", ".join(reversed([" ".join(subtitle[1:-1])] + subtitle[-1:]))             if len(subtitle) > 2 else " ".join(subtitle[1:])
+    else:
+        # subtitle looks like "2-Zimmer-Wohnung · Berlin Kreuzberg · Oranienstraße 5"
+        subtitle = [part.strip() for part in
+                    text_of(content.find("div", {"class": "ad-subtitle"})).split("·")]
+        rooms_text = subtitle[0]
+        address = ", ".join(reversed([part for part in subtitle[1:] if part]))
+    rooms_match = re.search(r'(\d+)-Zimmer', rooms_text)
     image = card.find("img")
+    image_url = None
+    if isinstance(image, Tag):
+        image_url = image.get("data-src") or image.get("src")
 
     if len(dates) == 2:
         title = f"{title} vom {dates[0]} bis {dates[1]}"
@@ -179,7 +212,7 @@ def parse_card_to_details(card: Tag, crawler: str) -> Optional[Dict]:
         title = f"{title} ab dem {dates[0]}"
     details = {
         'id': int(ad_id),
-        'image': image.get("src") if isinstance(image, Tag) else None,
+        'image': image_url,
         'url': 'https://www.wg-gesucht.de/' + href.removeprefix("/"),
         'title': title,
         'price': price,
