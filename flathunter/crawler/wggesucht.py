@@ -201,6 +201,9 @@ def parse_card_to_details(card: Tag, crawler: str) -> Optional[Dict]:
         rooms_text = subtitle[0]
         address = ", ".join(reversed([part for part in subtitle[1:] if part]))
     rooms_match = re.search(r'(\d+)-Zimmer', rooms_text)
+    user_el = card.find("div", {"class": "user-name"})
+    # first text node only: the "Verifiziert" badge is a nested span
+    contact = " ".join(str(user_el.find(string=True, recursive=False) or "").split())         if isinstance(user_el, Tag) else ""
     image = card.find("img")
     image_url = None
     if isinstance(image, Tag):
@@ -219,6 +222,7 @@ def parse_card_to_details(card: Tag, crawler: str) -> Optional[Dict]:
         'size': size,
         'rooms': rooms_match[1] if rooms_match else "",
         'address': address,
+        'contact': contact,
         'crawler': crawler
     }
     if dates:

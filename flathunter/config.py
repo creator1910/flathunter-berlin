@@ -68,6 +68,7 @@ class Env:
     FLATHUNTER_LOOP_PAUSE_FROM = _read_env("FLATHUNTER_LOOP_PAUSE_FROM")
     FLATHUNTER_LOOP_PAUSE_TILL = _read_env("FLATHUNTER_LOOP_PAUSE_TILL")
     FLATHUNTER_MESSAGE_FORMAT = _read_env("FLATHUNTER_MESSAGE_FORMAT")
+    FLATHUNTER_APPLICATION_TEMPLATE = _read_env("FLATHUNTER_APPLICATION_TEMPLATE")
 
     # Website setup
     FLATHUNTER_WEBSITE_SESSION_KEY = _read_env(
@@ -272,6 +273,10 @@ Preis: {price}
         if config_format is not None:
             return config_format
         return self.DEFAULT_MESSAGE_FORMAT
+
+    def application_template(self) -> Optional[str]:
+        """Template for the application message sent along with each expose"""
+        return self._read_yaml_path('application_template', None)
 
     def notifiers(self) -> List[str]:
         """List of currently-active notifiers"""
@@ -545,6 +550,9 @@ class Config(CaptchaEnvironmentConfig):  # pylint: disable=too-many-public-metho
         if env_notifiers is not None:
             return env_notifiers.split(",")
         return super().notifiers()
+
+    def application_template(self) -> Optional[str]:
+        return Env.FLATHUNTER_APPLICATION_TEMPLATE() or super().application_template()
 
     def telegram_bot_token(self) -> Optional[str]:
         return Env.FLATHUNTER_TELEGRAM_BOT_TOKEN() or super().telegram_bot_token()

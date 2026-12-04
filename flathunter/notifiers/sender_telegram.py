@@ -1,4 +1,5 @@
 """Functions and classes related to sending Telegram messages"""
+import html
 import json
 import time
 from typing import List, Dict, Optional
@@ -6,6 +7,7 @@ from typing import List, Dict, Optional
 import requests
 
 from flathunter.abstract_notifier import Notifier
+from flathunter.application_message import build_application
 from flathunter.abstract_processor import Processor
 from flathunter.config import YamlConfig
 from flathunter.exceptions import BotBlockedException
@@ -21,6 +23,7 @@ class SenderTelegram(Processor, Notifier):
         self.config = config
         self.bot_token = self.config.telegram_bot_token()
         self.__notify_with_images: bool = self.config.telegram_notify_with_images()
+        self.__application_template = self.config.application_template()
 
         self.__text_message_url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
         self.__media_group_url = f"https://api.telegram.org/bot{self.bot_token}/sendMediaGroup"
@@ -36,24 +39,30 @@ class SenderTelegram(Processor, Notifier):
             receivers=self.receiver_ids,
             message=self.__get_text_message(expose),
             images=self.__get_images(expose),
+            application=self.__get_application(expose),
         )
         return expose
 
     def __broadcast(self,
                     receivers: List[int],
                     message: str,
-                    images: Optional[List[str]] = None) -> None:
+                    images: Optional[List[str]] = None,
+                    application: Optional[str] = None) -> None:
         """
         Broadcast given message to the given receiver ids
         :param receivers: list of user/group ids
         :param message: text message to send to users
         :param images: images to send to users as a reply to message
+        :param application: application text to send as a copyable reply to message
         :return: None
         """
         for receiver in receivers:
             msg = self.__send_text(receiver, message)
             if not msg:
                 continue
+
+            if application:
+                self.__send_application(chat_id=receiver, msg=msg, application=application)
 
             if self.__notify_with_images and images:
                 self.__send_images(chat_id=receiver, msg=msg, images=images)
@@ -93,6 +102,27 @@ class SenderTelegram(Processor, Notifier):
             return {}
 
         return response.json().get('result', {})
+
+    def __send_application(self, chat_id: int, msg: Dict, application: str):
+        """
+        Send the application text as a reply to the expose message. Telegram shows a
+        copy button on <pre> blocks, so the whole text can be copied with one tap.
+        :param chat_id: the receiver id
+        :param msg: message that will be replied to
+        :param application: the application text
+        :return: None
+        """
+        payload = {
+            'chat_id': str(chat_id),
+            'text': f"<pre>{html.escape(application)}</pre>",
+            'parse_mode': 'HTML',
+            'disable_notification': True,
+            'reply_to_message_id': msg.get('message_id'),
+        }
+        response = requests.request("POST", self.__text_message_url, data=payload, timeout=30)
+        if response.status_code != 200:
+            self.__handle_error("When sending application message, we got an error.",
+                response, chat_id)
 
     def __send_images(self, chat_id: int, msg: Dict, images: List[str]):
         """
@@ -158,6 +188,11 @@ class SenderTelegram(Processor, Notifier):
 
     def __get_images(self, expose: Dict) -> List[str]:
         return expose.get("images", [])
+
+    def __get_application(self, expose: Dict) -> Optional[str]:
+        if not self.__application_template:
+            return None
+        return build_application(expose, self.__application_template)
 
     def __get_text_message(self, expose: Dict) -> str:
         """
