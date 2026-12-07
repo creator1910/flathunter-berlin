@@ -23,7 +23,7 @@ filters:
   min_size: 90
   excluded_titles:
     - "tausch"                 # Wohnungstausch / Tauschwohnung
-    - '\bwbs\b'                # requires a Wohnberechtigungsschein
+    - '(?<!ohne )\bwbs\b'      # requires a Wohnberechtigungsschein ("ohne WBS" is fine)
     - "zwischenmiete"
     - "untermiete"
     - "sublet"
