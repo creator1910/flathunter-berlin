@@ -1,0 +1,92 @@
+# Flat search for my parents in Leipzig. Same bot as config.yaml (Berlin), but its own
+# search URLs, filters, seen-listings database (state/leipzig) and Telegram group.
+loop:
+    active: yes
+    sleeping_time: 600
+    random_jitter: True
+
+urls:
+  # ImmoScout24: max 1600 € warm, 4+ rooms, 90+ m², no flat swaps, newest first
+  - https://www.immobilienscout24.de/Suche/de/sachsen/leipzig/wohnung-mieten?price=-1600.0&numberofrooms=4.0-&livingspace=90.0-&pricetype=calculatedtotalrent&exclusioncriteria=swapflat&sorting=2
+  # Immowelt is left out: DataDome blocks it (also for Berlin). Leipzig search would be:
+  # https://www.immowelt.de/classified-search?distributionTypes=Rent&estateTypes=Apartment&locations=AD08DE10168&priceMax=1200&roomsMin=4&spaceMin=90&order=DateDesc
+  - https://www.kleinanzeigen.de/s-wohnung-mieten/leipzig/preis::1600/c203l4233+wohnung_mieten.qm_d:90,+wohnung_mieten.zimmer_d:4,
+  - https://www.wg-gesucht.de/wohnungen-in-Leipzig.77.2.1.0.html?offer_filter=1&city_id=77&noDeact=1&categories%5B%5D=2&rMax=1600&sMin=90&rmMin=4
+
+filters:
+  max_price: 1600
+  min_rooms: 4
+  min_size: 90
+  excluded_titles:
+    - "tausch"                 # Wohnungstausch / Tauschwohnung
+    - '\bwbs\b'                # requires a Wohnberechtigungsschein
+    - "zwischenmiete"
+    - "untermiete"
+    - "sublet"
+    - "befristet"
+    - "auf zeit"
+    - "tempor"                 # temporär / temporary
+    - "möbl"                   # möbliert, möbl., vollmöbliert
+    - "moebl"
+    - "furnished"
+    - "eingerichtet"           # komplett eingerichtet = furnished
+    - "short.?term"
+    - "senioren"
+    - 'wg.?zimmer'             # single rooms in a shared flat
+    - '\bbis \d{2}\.\d{2}\.\d{4}'   # WG-Gesucht: has an end date ("vom ... bis ...")
+    - "erdgeschoss"            # no ground floor (only catches listings that say so in the title)
+    - '\beg\b'
+    - "parterre"               # also Hochparterre
+  allowed_postcodes:
+    - "0410[3579]"             # Zentrum, Zentrum-Ost/-Süd/-West/-Nord, Waldstraßenviertel
+    - "04275"                  # Südvorstadt
+    - "0415[57]"               # Gohlis
+    - "04229"                  # Schleußig, Plagwitz
+    - "04177"                  # Lindenau
+    - "04179"                  # Leutzsch
+    - "0431[78]"               # Reudnitz
+  excluded_districts:          # share a postcode with the districts above
+    - Kleinzschocher
+    - Großzschocher
+    - Connewitz
+    - Anger-Crottendorf
+    - Sellerhausen
+    - Volkmarsdorf
+    - Neustadt-Neuschönefeld
+    - Möckern
+    - Eutritzsch
+    - Böhlitz-Ehrenberg
+  allowed_districts:
+    - Zentrum
+    - Waldstraßenviertel
+    - Südvorstadt
+    - Gohlis
+    - Schleußig
+    - Schleussig
+    - Plagwitz
+    - Lindenau
+    - Leutzsch
+    - Reudnitz
+
+message: |
+    Leipzig – {crawler}: {title}
+    Zimmer: {rooms}
+    Größe: {size} m²
+    Preis: {price}
+    Ort: {address}
+
+    {url}
+
+title: "Leipzig – {crawler}: {title}"
+
+notifiers:
+  - telegram
+
+# Secrets come from environment variables, see config.yaml. On GitHub the Leipzig step
+# uses TELEGRAM_RECEIVER_IDS_LEIPZIG (the family group chat) and no application template.
+telegram:
+  notify_with_images: true
+
+captcha:
+
+immoscout_cookie: ""

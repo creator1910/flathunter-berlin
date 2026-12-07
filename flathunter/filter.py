@@ -160,16 +160,20 @@ class PostcodeFilter(AbstractFilter):
     """Exclude exposes outside the allowed postcodes. Addresses without a postcode
     are checked against the allowed district names instead, if any are configured"""
 
-    def __init__(self, allowed_postcodes, allowed_districts=None):
+    def __init__(self, allowed_postcodes, allowed_districts=None, excluded_districts=None):
         self.allowed = re.compile(
             "^(?:" + "|".join(str(p) for p in allowed_postcodes) + ")$")
         self.districts = [d.lower() for d in allowed_districts or []]
+        # neighbouring districts that share an allowed postcode (e.g. Kleinzschocher, 04229)
+        self.excluded = [d.lower() for d in excluded_districts or []]
 
     def is_interesting(self, expose):
         """True if the postcode (or district) is allowed, or if the address is unknown"""
         address = expose.get('address') or ''
         if address == '' or address.startswith('http'):
             return True
+        if any(district in address.lower() for district in self.excluded):
+            return False
         match = re.search(r'\b(\d{5})\b', address)
         if match is not None:
             return self.allowed.match(match[1]) is not None
@@ -220,7 +224,8 @@ class FilterBuilder:
             PPSFilter, config.max_price_per_square())
         if config.allowed_postcodes():
             self.filters.append(
-                PostcodeFilter(config.allowed_postcodes(), config.allowed_districts()))
+                PostcodeFilter(config.allowed_postcodes(), config.allowed_districts(),
+                               config.excluded_districts()))
         return self
 
     def filter_already_seen(self, id_watch):

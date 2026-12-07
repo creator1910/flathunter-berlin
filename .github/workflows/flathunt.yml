@@ -44,12 +44,30 @@ jobs:
           sed 's/^\(\s*\)active: yes/\1active: no/' config.yaml > "$RUNNER_TEMP/config.yaml"
           python flathunt.py -c "$RUNNER_TEMP/config.yaml"
 
+      # Parents' search, sent to the family group. Runs even if the Berlin step failed.
+      - name: Hunt once (Leipzig)
+        if: always()
+        env:
+          FLATHUNTER_TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FLATHUNTER_TELEGRAM_RECEIVER_IDS: ${{ secrets.TELEGRAM_RECEIVER_IDS_LEIPZIG }}
+          FLATHUNTER_DATABASE_LOCATION: state/leipzig
+          FLATHUNTER_HEADLESS_BROWSER: "1"
+        run: |
+          if [ -z "$FLATHUNTER_TELEGRAM_RECEIVER_IDS" ]; then
+            echo "TELEGRAM_RECEIVER_IDS_LEIPZIG not set - skipping"
+            exit 0
+          fi
+          mkdir -p state/leipzig
+          sed 's/^\(\s*\)active: yes/\1active: no/' config-leipzig.yaml > "$RUNNER_TEMP/config-leipzig.yaml"
+          python flathunt.py -c "$RUNNER_TEMP/config-leipzig.yaml"
+
       - name: Save seen listings
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f state/processed_ids.db
+          if [ -f state/leipzig/processed_ids.db ]; then git add -f state/leipzig/processed_ids.db; fi
           if ! git diff --cached --quiet; then
             git commit -m "Update seen listings"
             git pull --rebase -X theirs

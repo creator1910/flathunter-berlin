@@ -410,6 +410,10 @@ Preis: {price}
         """Return district names to allow for addresses without a postcode"""
         return self._get_filter_config("allowed_districts")
 
+    def excluded_districts(self):
+        """Return district names to reject even if their postcode is allowed"""
+        return self._get_filter_config("excluded_districts")
+
     def immoscout_cookie(self):
         """Return the precalculated immoscout cookie"""
         return self._read_yaml_path('immoscout_cookie', None)
