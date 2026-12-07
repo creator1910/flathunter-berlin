@@ -124,6 +124,7 @@ def test_extract_data_from_response(crawler):
     "address",
     "crawler",
     "price",
+    "cold_price",
     "size",
     "rooms"
   }

@@ -1,9 +1,10 @@
 """Expose crawler for Kleinanzeigen"""
 import re
-import datetime
+import time
 
 from bs4 import Tag
 
+from flathunter.filter import ExposeHelper
 from flathunter.webdriver_crawler import WebdriverCrawler
 from flathunter.logging import logger
 
@@ -27,14 +28,39 @@ class Kleinanzeigen(WebdriverCrawler):
     }
 
     def get_expose_details(self, expose):
-        soup = self.get_page(expose['url'], self.get_driver())
-        for detail in soup.find_all('li', {"class": "addetailslist--detail"}):
-            if re.match(r'Verfügbar ab', detail.text):
-                date_string = re.match(r'(\w+) (\d{4})', detail.text)
-                if date_string is not None:
+        # plain request: the expose page is served complete, while the driver
+        # often returned it before the details list had rendered
+        soup = self.get_soup_from_url(expose['url'])
+        details = soup.find_all('li', {"class": "addetailslist--detail"})
+        if not details:
+            # rapid requests sometimes get a page without the details list
+            time.sleep(3)
+            soup = self.get_soup_from_url(expose['url'])
+            details = soup.find_all('li', {"class": "addetailslist--detail"})
+            if not details:
+                logger.warning("No details found on %s", expose['url'])
+        extra_costs = []
+        for detail in details:
+            text = " ".join(detail.get_text(" ", strip=True).split())
+            if re.match(r'Verfügbar ab', text):
+                date_string = re.search(r'(\w+) (\d{4})$', text)
+                if date_string is not None and date_string[1] in self.MONTHS:
                     expose['from'] = "01." + self.MONTHS[date_string[1]] + "." + date_string[2]
-        if 'from' not in expose:
-            expose['from'] = datetime.datetime.now().strftime('%d.%m.%Y')
+            elif text.startswith('Warmmiete'):
+                expose['warm_price'] = text.removeprefix('Warmmiete').strip()
+            elif re.match(r'(Nebenkosten|Heizkosten) [\d.,]+', text):
+                extra_costs.append(text.split(' ', 1)[1])
+            elif text.startswith('Etage'):
+                floor = text.removeprefix('Etage').strip()
+                if floor.isdigit():
+                    expose['floor'] = int(floor)
+                elif re.match(r'(Erdgeschoss|EG|Parterre)', floor, re.IGNORECASE):
+                    expose['floor'] = 0
+        if 'warm_price' not in expose and extra_costs:
+            amounts = [ExposeHelper.get_price({'price': p})
+                       for p in [expose.get('cold_price')] + extra_costs]
+            if None not in amounts:
+                expose['warm_price'] = f"{sum(amounts):,.0f} €".replace(",", ".")
         return expose
 
     # pylint: disable=too-many-locals
@@ -95,6 +121,7 @@ class Kleinanzeigen(WebdriverCrawler):
                 'url': ("https://www.kleinanzeigen.de" + url),
                 'title': title_elem.text.strip(),
                 'price': price,
+                'cold_price': price,
                 'size': size,
                 'rooms': rooms,
                 'address': address,
@@ -136,6 +163,7 @@ class Kleinanzeigen(WebdriverCrawler):
                 'url': "https://www.kleinanzeigen.de" + url,
                 'title': title_elem.get_text(" ", strip=True),
                 'price': price,
+                'cold_price': price,  # warm rent is only on the expose page
                 'size': size_match[1] if size_match else "",
                 'rooms': rooms_match[1] if rooms_match else "",
                 'address': address,

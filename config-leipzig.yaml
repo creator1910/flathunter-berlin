@@ -10,11 +10,15 @@ urls:
   - https://www.immobilienscout24.de/Suche/de/sachsen/leipzig/wohnung-mieten?price=-1600.0&numberofrooms=4.0-&livingspace=90.0-&pricetype=calculatedtotalrent&exclusioncriteria=swapflat&sorting=2
   # Immowelt is left out: DataDome blocks it (also for Berlin). Leipzig search would be:
   # https://www.immowelt.de/classified-search?distributionTypes=Rent&estateTypes=Apartment&locations=AD08DE10168&priceMax=1200&roomsMin=4&spaceMin=90&order=DateDesc
-  - https://www.kleinanzeigen.de/s-wohnung-mieten/leipzig/preis::1600/c203l4233+wohnung_mieten.qm_d:90,+wohnung_mieten.zimmer_d:4,
+  # Kleinanzeigen: max 1200 € cold (its price filter is on the Kaltmiete)
+  - https://www.kleinanzeigen.de/s-wohnung-mieten/leipzig/preis::1200/c203l4233+wohnung_mieten.qm_d:90,+wohnung_mieten.zimmer_d:4,
   - https://www.wg-gesucht.de/wohnungen-in-Leipzig.77.2.1.0.html?offer_filter=1&city_id=77&noDeact=1&categories%5B%5D=2&rMax=1600&sMin=90&rmMin=4
 
 filters:
   max_price: 1600
+  max_warm_price: 1600         # checked where known: WG-Gesucht list price, Kleinanzeigen expose page
+  max_cold_price: 1200         # ImmoScout and Kleinanzeigen list the Kaltmiete
+  exclude_ground_floor: true   # where the floor is known (Kleinanzeigen "Etage")
   min_rooms: 4
   min_size: 90
   excluded_titles:
@@ -32,7 +36,9 @@ filters:
     - "eingerichtet"           # komplett eingerichtet = furnished
     - "short.?term"
     - "senioren"
-    - 'wg.?zimmer'             # single rooms in a shared flat
+    - 'wg\W{0,3}zimmer'        # single rooms in a shared flat ("WG-Zimmer", "Wg- Zimmer")
+    - "wohnung teilen"
+    - '\d{1,2}\.\s?[a-zä]{3,9}\.?\s?[-–]\s?\d{1,2}\.'   # date range like "20.Dez - 20. Jan"
     - '\bbis \d{2}\.\d{2}\.\d{4}'   # WG-Gesucht: has an end date ("vom ... bis ...")
     - "erdgeschoss"            # no ground floor (only catches listings that say so in the title)
     - '\beg\b'

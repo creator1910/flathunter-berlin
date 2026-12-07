@@ -25,6 +25,16 @@ class ExposeHelper:
         return float(price_match[0].replace(".", "").replace(",", "."))
 
     @staticmethod
+    def get_warm_price(expose):
+        """Warm rent (incl. Nebenkosten), if the crawler knows it"""
+        return ExposeHelper.get_price({'price': expose.get('warm_price')})
+
+    @staticmethod
+    def get_cold_price(expose):
+        """Cold rent (Kaltmiete), if the crawler knows it"""
+        return ExposeHelper.get_price({'price': expose.get('cold_price')})
+
+    @staticmethod
     def get_size(expose):
         """Extracts the size from a size text"""
         size_match = re.search(r'\d+([\.,]\d+)?', expose.get('size') or '')
@@ -81,6 +91,45 @@ class MinPriceFilter(AbstractFilter):
         if price is None:
             return True
         return price >= self.min_price
+
+
+class MaxWarmPriceFilter(AbstractFilter):
+    """Exclude exposes whose warm rent is above a given price"""
+
+    def __init__(self, max_price):
+        self.max_price = max_price
+
+    def is_interesting(self, expose):
+        """True if the warm rent is below the max price, or unknown"""
+        price = ExposeHelper.get_warm_price(expose)
+        if price is None:
+            return True
+        return price <= self.max_price
+
+
+class MaxColdPriceFilter(AbstractFilter):
+    """Exclude exposes whose cold rent is above a given price"""
+
+    def __init__(self, max_price):
+        self.max_price = max_price
+
+    def is_interesting(self, expose):
+        """True if the cold rent is below the max price, or unknown"""
+        price = ExposeHelper.get_cold_price(expose)
+        if price is None:
+            return True
+        return price <= self.max_price
+
+
+class GroundFloorFilter(AbstractFilter):
+    """Exclude exposes on the ground floor (floor 0), where the crawler knows the floor"""
+
+    def __init__(self, _enabled):
+        pass
+
+    def is_interesting(self, expose):
+        """True unless the expose is known to be on the ground floor"""
+        return expose.get('floor') != 0
 
 
 class MaxSizeFilter(AbstractFilter):
@@ -216,6 +265,9 @@ class FilterBuilder:
         self._append_filter_if_not_empty(TitleFilter, config.excluded_titles())
         self._append_filter_if_not_empty(MinPriceFilter, config.min_price())
         self._append_filter_if_not_empty(MaxPriceFilter, config.max_price())
+        self._append_filter_if_not_empty(MaxWarmPriceFilter, config.max_warm_price())
+        self._append_filter_if_not_empty(MaxColdPriceFilter, config.max_cold_price())
+        self._append_filter_if_not_empty(GroundFloorFilter, config.exclude_ground_floor())
         self._append_filter_if_not_empty(MinSizeFilter, config.min_size())
         self._append_filter_if_not_empty(MaxSizeFilter, config.max_size())
         self._append_filter_if_not_empty(MinRoomsFilter, config.min_rooms())

@@ -219,6 +219,7 @@ def parse_card_to_details(card: Tag, crawler: str) -> Optional[Dict]:
         'url': 'https://www.wg-gesucht.de/' + href.removeprefix("/"),
         'title': title,
         'price': price,
+        'warm_price': price,  # WG-Gesucht lists the Gesamtmiete
         'size': size,
         'rooms': rooms_match[1] if rooms_match else "",
         'address': address,

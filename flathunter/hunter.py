@@ -43,9 +43,18 @@ class Hunter:
                            .filter_already_seen(self.id_watch) \
                            .build()
 
+        # Second pass after crawl_expose_details, for what only the expose page shows
+        # (e.g. Kleinanzeigen's Warmmiete and Etage). No already-seen check here: the
+        # first pass has just marked these exposes as seen.
+        details_filter_set = Filter.builder() \
+                                   .read_config(self.config) \
+                                   .build()
+
         processor_chain = ProcessorChain.builder(self.config) \
                                         .save_all_exposes(self.id_watch) \
                                         .apply_filter(filter_set) \
+                                        .crawl_expose_details() \
+                                        .apply_filter(details_filter_set) \
                                         .resolve_addresses() \
                                         .calculate_durations() \
                                         .send_messages() \

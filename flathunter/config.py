@@ -398,6 +398,18 @@ Preis: {price}
         """Return the configured maximum number of rooms"""
         return self._get_filter_config("max_rooms")
 
+    def max_warm_price(self):
+        """Return the configured maximum warm rent"""
+        return self._get_filter_config("max_warm_price")
+
+    def max_cold_price(self):
+        """Return the configured maximum cold rent"""
+        return self._get_filter_config("max_cold_price")
+
+    def exclude_ground_floor(self):
+        """True if ground floor flats should be excluded"""
+        return self._get_filter_config("exclude_ground_floor")
+
     def max_price_per_square(self):
         """Return the configured maximum price per square meter"""
         return self._get_filter_config("max_price_per_square")

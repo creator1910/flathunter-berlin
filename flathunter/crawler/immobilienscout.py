@@ -120,6 +120,8 @@ class Immobilienscout(Crawler):
             for attr in flat_attributes:
                 if "€" in attr:
                     details["price"] = attr.replace("\xa0€", "")
+                    # the list shows the Kaltmiete; the warm limit is in the search URL
+                    details["cold_price"] = details["price"]
                 elif "m²" in attr:
                     details["size"] = attr.replace("\xa0m²", "")
                 elif "Zi." in attr:

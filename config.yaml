@@ -20,6 +20,7 @@ urls:
 
 filters:
   max_price: 1600
+  max_warm_price: 1600         # Kleinanzeigen/ImmoScout list the Kaltmiete; warm rent is checked separately
   min_rooms: 2
   min_size: 60
   excluded_titles:
@@ -37,6 +38,9 @@ filters:
     - "eingerichtet"           # komplett eingerichtet = furnished
     - "short.?term"
     - "senioren"
+    - 'wg\W{0,3}zimmer'        # single rooms in a shared flat ("WG-Zimmer", "Wg- Zimmer")
+    - "wohnung teilen"
+    - '\d{1,2}\.\s?[a-zä]{3,9}\.?\s?[-–]\s?\d{1,2}\.'   # date range like "20.Dez - 20. Jan"
     - '\bbis \d{2}\.\d{2}\.\d{4}'   # WG-Gesucht: has an end date ("vom ... bis ...")
   # Inside the S-Bahn ring (approximate, by postcode).
   allowed_postcodes:

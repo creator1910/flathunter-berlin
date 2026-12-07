@@ -194,6 +194,15 @@ class SenderTelegram(Processor, Notifier):
             return None
         return build_application(expose, self.__application_template)
 
+    def __get_price_text(self, expose: Dict) -> str:
+        """'1.150 € kalt · 1.450 € warm' when both rents are known, else the list price"""
+        cold, warm = expose.get('cold_price'), expose.get('warm_price')
+        if cold and warm and cold != warm:
+            def euro(price):
+                return price if '€' in price else f"{price} €"
+            return f"{euro(cold)} kalt · {euro(warm)} warm"
+        return expose.get('price', 'N/A')
+
     def __get_text_message(self, expose: Dict) -> str:
         """
         Build text message based on the exposed data
@@ -206,7 +215,7 @@ class SenderTelegram(Processor, Notifier):
             title=expose.get('title', 'N/A'),
             rooms=expose.get('rooms', 'N/A'),
             size=expose.get('size', 'N/A'),
-            price=expose.get('price', 'N/A'),
+            price=self.__get_price_text(expose),
             url=expose.get('url', 'N/A'),
             address=expose.get('address', 'N/A'),
             durations=expose.get('durations', 'N/A')
